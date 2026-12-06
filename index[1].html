@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Market Admin</title>
+<style>
+:root{--bg:#07111f;--panel:#101e31;--gold:#f3c75b;--muted:#9fb0c5;--line:#263a53;--white:#f5f7fb}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--white);font:15px Arial,sans-serif}
+header{padding:22px 16px;background:#0b192b;border-bottom:1px solid var(--line);text-align:center}
+h1{margin:0;color:var(--gold);font-size:23px}header p{color:var(--muted);margin:8px 0 0}
+main{max-width:900px;margin:22px auto;padding:0 14px}.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+button,.tab{border:0;border-radius:8px;padding:11px 15px;background:#20334c;color:var(--white);cursor:pointer;font-weight:700}
+button.primary,.tab.active{background:var(--gold);color:#171717}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px;margin-bottom:16px}
+h2{margin:0 0 15px;color:var(--gold);font-size:19px}
+label{display:block;color:var(--muted);margin:12px 0 6px}
+input,select{width:100%;padding:12px;border-radius:8px;border:1px solid var(--line);background:#091626;color:white;font-size:16px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:16px}
+.status{margin-top:12px;color:var(--gold);white-space:pre-wrap}
+table{width:100%;border-collapse:collapse;min-width:600px}th,td{padding:10px;border-bottom:1px solid var(--line);text-align:center}th{color:var(--gold)}
+.tablewrap{overflow:auto}
+.hidden{display:none}.hint{color:var(--muted);font-size:13px;line-height:1.5}
+@media(max-width:560px){.grid{grid-template-columns:1fr}h1{font-size:20px}}
+</style>
+</head>
+<body>
+<header><h1>MARKET ADMIN 👑</h1><p>LAXMI DAY NIGHT · NEO BAZAR</p></header>
+<main>
+  <div class="tabs">
+    <button class="tab active" data-tab="home">Home / Result Update</button>
+    <button class="tab" data-tab="history">History</button>
+    <button class="tab" data-tab="csv">CSV Import</button>
+  </div>
+  <section id="home" class="page">
+    <div class="card">
+      <h2>Result Update</h2>
+      <label>Market</label>
+      <select id="market"><option value="laxmi_day_night">LAXMI DAY NIGHT</option><option value="neo_bazar">NEO BAZAR</option></select>
+      <label>Record Date</label><input id="date" type="date">
+      <div class="grid">
+        <div><label>Open Panel</label><input id="open" placeholder="Example: 123-45-678" autocomplete="off"></div>
+        <div><label>Jodi</label><input id="jodi" placeholder="Example: 45" autocomplete="off"></div>
+        <div><label>Close Panel</label><input id="close" placeholder="Example: 678-90-123" autocomplete="off"></div>
+      </div>
+      <div class="actions"><button class="primary" id="save">Save Result</button><button id="clear">Clear</button></div>
+      <div class="status" id="saveStatus"></div>
+    </div>
+  </section>
+  <section id="history" class="page hidden">
+    <div class="card">
+      <h2>History</h2>
+      <label>Market</label><select id="historyMarket"><option value="laxmi_day_night">LAXMI DAY NIGHT</option><option value="neo_bazar">NEO BAZAR</option></select>
+      <div class="actions"><button class="primary" id="loadHistory">Load History</button></div>
+      <div class="status" id="historyStatus"></div>
+      <div class="tablewrap"><table><thead><tr><th>Date</th><th>Open Panel</th><th>Jodi</th><th>Close Panel</th></tr></thead><tbody id="historyRows"></tbody></table></div>
+    </div>
+  </section>
+  <section id="csv" class="page hidden">
+    <div class="card">
+      <h2>CSV Import</h2>
+      <label>Market</label><select id="csvMarket"><option value="laxmi_day_night">LAXMI DAY NIGHT</option><option value="neo_bazar">NEO BAZAR</option></select>
+      <label>CSV File</label><input id="csvFile" type="file" accept=".csv,text/csv">
+      <p class="hint">CSV headers: record_date, open_panel, jodi, close_panel. Date format: YYYY-MM-DD. Import will save rows one by one.</p>
+      <div class="actions"><button class="primary" id="importCsv">Import CSV</button></div>
+      <div class="status" id="csvStatus"></div>
+    </div>
+  </section>
+  <p class="hint">Access protection is not configured by this page. Before publishing, protect this Pages project and its /api/* path with Cloudflare Access.</p>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const api = "/api/admin";
+document.querySelectorAll(".tab").forEach(btn => btn.addEventListener("click",()=>{
+  document.querySelectorAll(".tab").forEach(x=>x.classList.remove("active"));
+  document.querySelectorAll(".page").forEach(x=>x.classList.add("hidden"));
+  btn.classList.add("active"); $(btn.dataset.tab).classList.remove("hidden");
+}));
+function today(){const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;}
+$("date").value=today();
+function clean(v){return (v||"").trim();}
+$("clear").onclick=()=>{$("open").value="";$("jodi").value="";$("close").value="";$("saveStatus").textContent="";};
+$("save").onclick=async()=>{
+  const status=$("saveStatus"); status.textContent="Saving...";
+  const payload={market:$("market").value,record_date:$("date").value,open_panel:clean($("open").value),jodi:clean($("jodi").value),close_panel:clean($("close").value)};
+  if(!payload.record_date||!payload.open_panel||!payload.jodi||!payload.close_panel){status.textContent="कृपया Date, Open Panel, Jodi और Close Panel भरें।";return;}
+  try{
+    const r=await fetch(api,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
+    const data=await r.json().catch(()=>({error:"Server response is not valid JSON"}));
+    if(!r.ok)throw new Error(data.error||`HTTP ${r.status}`);
+    status.textContent="Result successfully saved.";
+  }catch(e){status.textContent="Error: "+(e.message||"Failed to fetch");}
+};
+$("loadHistory").onclick=loadHistory;
+$("historyMarket").onchange=loadHistory;
+async function loadHistory(){
+  const status=$("historyStatus"),body=$("historyRows");status.textContent="Loading...";body.innerHTML="";
+  try{
+    const r=await fetch(`${api}?market=${encodeURIComponent($("historyMarket").value)}`);
+    const data=await r.json().catch(()=>({error:"Server response is not valid JSON"}));
+    if(!r.ok)throw new Error(data.error||`HTTP ${r.status}`);
+    (data.records||[]).forEach(row=>{
+      const tr=document.createElement("tr");
+      [row.record_date,row.open_panel,row.jodi,row.close_panel].forEach(v=>{const td=document.createElement("td");td.textContent=v??"";tr.appendChild(td);});
+      body.appendChild(tr);
+    });
+    status.textContent=`${(data.records||[]).length} records`;
+  }catch(e){status.textContent="Error: "+(e.message||"Failed to fetch");}
+}
+function parseCSV(text){
+  const lines=text.replace(/^\uFEFF/,"").split(/\r?\n/).filter(x=>x.trim());
+  if(lines.length<2)return [];
+  const split=line=>{const out=[];let cur="",q=false;for(let i=0;i<line.length;i++){const c=line[i];if(c==='"'&&line[i+1]==='"'&&q){cur+='"';i++;}else if(c==='"')q=!q;else if(c===","&&!q){out.push(cur);cur="";}else cur+=c;}out.push(cur);return out.map(x=>x.trim());};
+  const headers=split(lines[0]).map(x=>x.toLowerCase());
+  return lines.slice(1).map(line=>{const vals=split(line);const obj={};headers.forEach((h,i)=>obj[h]=vals[i]||"");return {
+    record_date:obj.record_date||obj.date||"",
+    open_panel:obj.open_panel||obj.open||"",
+    jodi:obj.jodi||"",
+    close_panel:obj.close_panel||obj.close||""
+  };}).filter(x=>x.record_date);
+}
+$("importCsv").onclick=async()=>{
+  const status=$("csvStatus"),file=$("csvFile").files[0];if(!file){status.textContent="पहले CSV file चुनें।";return;}
+  status.textContent="Reading CSV...";
+  try{
+    const rows=parseCSV(await file.text());if(!rows.length)throw new Error("CSV में valid rows नहीं मिलीं।");
+    let saved=0;
+    for(const row of rows){
+      if(!row.open_panel||!row.jodi||!row.close_panel)continue;
+      const r=await fetch(api,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...row,market:$("csvMarket").value})});
+      const d=await r.json().catch(()=>({error:"Invalid server response"}));
+      if(!r.ok)throw new Error(`Date ${row.record_date}: ${d.error||r.status}`);
+      saved++;
+    }
+    status.textContent=`Import complete: ${saved} rows saved.`;
+  }catch(e){status.textContent="Import error: "+(e.message||"Failed to fetch");}
+};
+</script>
+</body></html>
